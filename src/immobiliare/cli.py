@@ -382,5 +382,88 @@ def snapshots() -> None:
         console.print(f"  {s.parent.name}  ({s.stat().st_size/1024/1024:.1f} MB)")
 
 
+# ---------------------------------------------------------------------------
+# scrape fetch-external
+# ---------------------------------------------------------------------------
+
+@app.command("fetch-external")
+def fetch_external(
+    force: bool = typer.Option(False, "--force", help="Riscrica anche se cache valida"),
+    no_pnrr: bool = typer.Option(False, "--no-pnrr", help="Salta PNRR (file ~294MB)"),
+    no_bdap: bool = typer.Option(False, "--no-bdap", help="Salta BDAP MOP"),
+    no_crime: bool = typer.Option(False, "--no-crime", help="Salta criminalità ISTAT"),
+) -> None:
+    """Scarica dati esterni: PNRR, BDAP cantieri, criminalità ISTAT.
+
+    I dati vengono cachati in data/external/ e serviti dall'API senza
+    ri-download fino al mese successivo (usa --force per forzare).
+    """
+    from .external_data import fetch_cantieri
+    from .crime_data import fetch_crime_stats
+
+    if not no_pnrr or not no_bdap:
+        console.print("[cyan]Download cantieri PNRR + BDAP...[/cyan]")
+        console.print("[dim]Il CSV PNRR è ~294MB — la prima volta può richiedere qualche minuto.[/dim]")
+        try:
+            cantieri = fetch_cantieri(
+                force=force,
+                include_pnrr=not no_pnrr,
+                include_bdap=not no_bdap,
+            )
+            n_pnrr = sum(1 for c in cantieri if c.get("source") == "PNRR")
+            n_bdap = sum(1 for c in cantieri if c.get("source") == "BDAP")
+            console.print(
+                f"[green]Cantieri: {len(cantieri)} totali "
+                f"(PNRR: {n_pnrr}, BDAP: {n_bdap})[/green]"
+            )
+        except Exception as e:
+            console.print(f"[red]Cantieri non disponibili: {e}[/red]")
+
+    if not no_crime:
+        console.print("[cyan]Download criminalità ISTAT (rate limit: 13s)...[/cyan]")
+        try:
+            crime = fetch_crime_stats(force=force)
+            if crime.get("disponibile"):
+                console.print(
+                    f"[green]Criminalità {crime['province']}: "
+                    f"{crime['delitti_per_100k']:,}/100k ab. ({crime['anno']}) — "
+                    f"{crime.get('rank_description', '')}[/green]"
+                )
+            else:
+                console.print("[yellow]Dati criminalità non disponibili (ISTAT API irraggiungibile)[/yellow]")
+        except Exception as e:
+            console.print(f"[red]Criminalità ISTAT non disponibile: {e}[/red]")
+
+
+# ---------------------------------------------------------------------------
+# scrape serve
+# ---------------------------------------------------------------------------
+
+@app.command()
+def serve(
+    port: int = typer.Option(8000, help="Porta FastAPI"),
+    host: str = typer.Option("127.0.0.1", help="Host (usa 0.0.0.0 per rete locale)"),
+    reload: bool = typer.Option(False, help="Hot-reload (dev mode)"),
+) -> None:
+    """Avvia il backend FastAPI headless (per il frontend Next.js).
+
+    Swagger UI disponibile su http://{host}:{port}/docs
+    """
+    try:
+        import uvicorn
+    except ImportError:
+        console.print("[red]uvicorn non installato. Esegui: pip install uvicorn[standard][/red]")
+        raise typer.Exit(1)
+
+    console.print(f"[green]Backend API su http://{host}:{port}[/green]")
+    console.print(f"[dim]Swagger UI: http://{host}:{port}/docs[/dim]")
+    uvicorn.run(
+        "immobiliare.api:app",
+        host=host,
+        port=port,
+        reload=reload,
+    )
+
+
 if __name__ == "__main__":
     app()

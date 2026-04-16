@@ -123,7 +123,7 @@ def get_proximity(lat: float, lng: float) -> dict[str, float | None]:
         for c in data[category]
         if haversine(lat, lng, c[0], c[1]) <= 500
     )
-    dist_centro = haversine(lat, lng, *TORINO_CENTER)
+    dist_centro = haversine(lat, lng, *CITY_CENTER)
 
     return {
         "prox_dist_metro": dist_metro,

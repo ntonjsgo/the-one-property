@@ -14,6 +14,8 @@ dependencies = [
     "rich>=13.7",
     "tenacity>=8.2",
     "patchright>=1.49",
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.29",
 ]
 
 [project.scripts]
