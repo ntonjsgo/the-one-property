@@ -9,7 +9,11 @@ dist/
 build/
 data/raw/
 data/cache/
+data/enriched/
+data/external/
 .duckdb
 .DS_Store
 .claude/settings.local.json
 enriched/
+setup-wsl*
+WSL_*

@@ -14,6 +14,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn
 from rich.table import Table
 
 from .browser_fetch import _wait_for_page, fetch_pages_with_browser, open_persistent_context, unlock_cookies
+from .config import SEARCH_URL as DEFAULT_SEARCH_URL
 from .detail_parse import extract_detail_data, flatten_detail
 from .fetch import BlockedError, FetchConfig, ImmobiliareClient
 from .parse import extract_listings, extract_next_data, extract_total_pages, flatten_listing
@@ -36,8 +37,20 @@ def run(
     max_sleep: float = typer.Option(5.0, help="Sleep massimo tra richieste (sec)"),
     mode: str = typer.Option("browser", help="browser | hybrid | http"),
     headless: bool = typer.Option(False, help="Browser headless"),
+    search_url: str = typer.Option(
+        None,
+        "--search-url", "-u",
+        envvar="IMMOB_SEARCH_URL",
+        help=(
+            "URL di ricerca immobiliare.it. "
+            "Se omesso usa IMMOB_SEARCH_URL dal .env o il default Torino trilocali. "
+            "Esempio: https://www.immobiliare.it/vendita-bilocali/milano/?prezzoMinimo=100000"
+        ),
+    ),
 ) -> None:
-    """Scarica snapshot giornaliero Torino vendita."""
+    """Scarica snapshot giornaliero dalla ricerca configurata."""
+    url = search_url or DEFAULT_SEARCH_URL
+    console.print(f"[dim]Search URL: {url[:80]}{'...' if len(url) > 80 else ''}[/dim]")
     all_rows: list[dict] = []
     total_pages: int | None = None
 
@@ -65,7 +78,7 @@ def run(
         with Progress(SpinnerColumn(), TextColumn("[cyan]{task.description}"),
                       BarColumn(), MofNCompleteColumn(), console=console) as progress:
             task = progress.add_task("Scaricando...", total=max_pages)
-            for i, html in enumerate(fetch_pages_with_browser(max_pages, headless=headless), 1):
+            for i, html in enumerate(fetch_pages_with_browser(max_pages, headless=headless, search_url=url), 1):
                 if not process_html(html, i):
                     break
                 progress.update(task, advance=1, description=f"Pagina {i} ({len(all_rows)} annunci)")
@@ -75,7 +88,7 @@ def run(
         client = ImmobiliareClient(FetchConfig(min_sleep=min_sleep, max_sleep=max_sleep))
         if mode == "hybrid":
             console.print("[cyan]Sblocco DataDome...[/cyan]")
-            cookies, ua = unlock_cookies(headless=headless)
+            cookies, ua = unlock_cookies(headless=headless, search_url=url)
             client.inject_cookies(cookies, user_agent=ua)
             console.print(f"[green]Cookies: {len(cookies)}[/green]")
         with Progress(SpinnerColumn(), TextColumn("[cyan]{task.description}"),
@@ -83,7 +96,7 @@ def run(
             task = progress.add_task("Scaricando...", total=max_pages)
             for page_n in range(1, max_pages + 1):
                 try:
-                    html = client.fetch_listing_page(page_n)
+                    html = client.fetch_listing_page(page_n, search_url=url)
                 except BlockedError as e:
                     console.print(f"[red]Bloccato: {e}[/red]")
                     break
@@ -380,6 +393,77 @@ def snapshots() -> None:
         return
     for s in snaps:
         console.print(f"  {s.parent.name}  ({s.stat().st_size/1024/1024:.1f} MB)")
+
+
+# ---------------------------------------------------------------------------
+# scrape push
+# ---------------------------------------------------------------------------
+
+@app.command()
+def push(
+    all_files: bool = typer.Option(False, "--all", help="Upload tutti gli enriched (default: solo l'ultimo)"),
+    refresh: bool = typer.Option(True, "--refresh/--no-refresh", help="Chiama /internal/refresh sul backend dopo upload"),
+    api_url: str = typer.Option(None, envvar="IMMOB_API_URL", help="URL backend remoto (es. https://xxx.onrender.com)"),
+    api_key: str = typer.Option(None, envvar="IMMOB_API_KEY", help="API key per /internal/refresh"),
+) -> None:
+    """Upload parquet enriched su Cloudflare R2, poi aggiorna il backend Render.
+
+    Flusso tipico giornaliero:
+        scrape run && scrape enrich && scrape push
+
+    Env vars necessarie (una volta in .env):
+        R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+        IMMOB_API_URL, IMMOB_API_KEY  (per il refresh automatico)
+    """
+    from .r2 import is_configured, push_enriched, push_latest_enriched
+
+    if not is_configured():
+        console.print(
+            "[red]R2 non configurato.[/red]\n"
+            "Imposta le variabili d'ambiente:\n"
+            "  R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY"
+        )
+        raise typer.Exit(1)
+
+    # Upload su R2
+    console.print("[cyan]Upload parquet su Cloudflare R2...[/cyan]")
+    if all_files:
+        keys = push_enriched()
+    else:
+        latest = push_latest_enriched()
+        keys = [latest] if latest else []
+
+    if not keys:
+        console.print("[yellow]Nessun file enriched trovato in data/enriched/[/yellow]")
+        raise typer.Exit(1)
+
+    for k in keys:
+        console.print(f"  [green]✓[/green] {k}")
+    console.print(f"[green]Upload completato: {len(keys)} file.[/green]")
+
+    # Refresh backend
+    if refresh and api_url and api_key:
+        console.print(f"[cyan]Refresh backend {api_url}...[/cyan]")
+        import json
+        import urllib.request
+
+        req = urllib.request.Request(
+            f"{api_url.rstrip('/')}/internal/refresh",
+            method="POST",
+            headers={"x-api-key": api_key, "Content-Length": "0"},
+            data=b"",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                result = json.loads(resp.read())
+                console.print(f"[green]Backend aggiornato: {result}[/green]")
+        except Exception as e:
+            console.print(f"[yellow]Refresh fallito (dati su R2 comunque ok): {e}[/yellow]")
+    elif refresh and not (api_url and api_key):
+        console.print(
+            "[dim]Tip: imposta IMMOB_API_URL e IMMOB_API_KEY in .env "
+            "per aggiornare il backend automaticamente dopo ogni push.[/dim]"
+        )
 
 
 # ---------------------------------------------------------------------------

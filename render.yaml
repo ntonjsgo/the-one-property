@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: immobiliare-api
+    runtime: python
+    region: frankfurt  # più vicino all'Italia
+    plan: free
+
+    buildCommand: pip install -r requirements-server.txt
+    startCommand: uvicorn immobiliare.api:app --host 0.0.0.0 --port $PORT
+
+    envVars:
+      # --- Cloudflare R2 (obbligatori) ---
+      - key: R2_ACCOUNT_ID
+        sync: false          # inserisci manualmente nel dashboard Render
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        value: immobiliare
+
+      # --- API key per endpoint /internal/refresh ---
+      - key: IMMOB_API_KEY
+        sync: false          # scegli una stringa random sicura
+
+      # --- Configurazione città ---
+      - key: IMMOB_CITY_NAME
+        value: Torino
+      - key: IMMOB_CITY_LAT
+        value: "45.0735"
+      - key: IMMOB_CITY_LNG
+        value: "7.6862"
+      - key: IMMOB_PROVINCE_CODE
+        value: TO
+      - key: IMMOB_PROVINCE_ISTAT
+        value: "001"

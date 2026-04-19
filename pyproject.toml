@@ -16,6 +16,7 @@ dependencies = [
     "patchright>=1.49",
     "fastapi>=0.111",
     "uvicorn[standard]>=0.29",
+    "boto3>=1.34",
 ]
 
 [project.scripts]

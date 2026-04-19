@@ -3,20 +3,32 @@
 Ogni funzione ritorna dati JSON-serializable (list[dict] o dict)
 pronti per essere serviti dagli endpoint FastAPI al frontend Next.js.
 
-Tutti i dati arrivano da data/enriched/*.parquet (multi-snapshot).
+Sorgente dati:
+  - Se R2 configurato (server Render): /tmp/immobiliare/enriched/*.parquet
+    (sincronizzati da R2 all'avvio tramite api.py lifespan)
+  - Altrimenti (locale): data/enriched/*.parquet
 """
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import duckdb
 
-# DuckDB richiede forward slashes anche su Windows
-ENRICHED_GLOB = Path("data/enriched").absolute().as_posix() + "/*.parquet"
-RAW_GLOB = Path("data/raw").absolute().as_posix() + "/snapshot_date=*/listings.parquet"
+from .r2 import LOCAL_CACHE, is_configured as _r2_configured
+
+
+def _enriched_glob() -> str:
+    """Glob dei parquet enriched: /tmp/immobiliare/ se R2, data/ locale altrimenti."""
+    if _r2_configured():
+        return (LOCAL_CACHE / "enriched").as_posix() + "/*.parquet"
+    # DuckDB richiede forward slashes anche su Windows
+    return Path("data/enriched").absolute().as_posix() + "/*.parquet"
+
+
+def _raw_glob() -> str:
+    return Path("data/raw").absolute().as_posix() + "/snapshot_date=*/listings.parquet"
 
 
 def _con() -> duckdb.DuckDBPyConnection:
@@ -26,11 +38,12 @@ def _con() -> duckdb.DuckDBPyConnection:
 
 def _enriched_view(con: duckdb.DuckDBPyConnection) -> None:
     """Crea view 'enriched' dal glob. Colonna snapshot_date estratta dal nome file."""
+    glob = _enriched_glob()
     con.execute(f"""
         CREATE OR REPLACE VIEW enriched AS
         SELECT *,
                regexp_extract(filename, '(\\d{{4}}-\\d{{2}}-\\d{{2}})', 1) AS snap_date
-        FROM read_parquet('{ENRICHED_GLOB}', filename=true)
+        FROM read_parquet('{glob}', filename=true)
     """)
 
 
@@ -38,7 +51,7 @@ def _raw_view(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(f"""
         CREATE OR REPLACE VIEW raw_listings AS
         SELECT *, snapshot_date
-        FROM read_parquet('{RAW_GLOB}', hive_partitioning=true)
+        FROM read_parquet('{_raw_glob()}', hive_partitioning=true)
     """)
 
 

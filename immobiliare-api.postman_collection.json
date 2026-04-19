@@ -1,0 +1,455 @@
+{
+  "info": {
+    "name": "Immobiliare Analytics API",
+    "_postman_id": "immobiliare-analytics-v1",
+    "description": "Backend headless per analisi mercato immobiliare (Torino).\nBase URL: http://127.0.0.1:8000\n\nDocs interattiva: http://127.0.0.1:8000/docs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "lat_torino",
+      "value": "45.0735",
+      "type": "string"
+    },
+    {
+      "key": "lng_torino",
+      "value": "7.6862",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Meta",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": ["{{base_url}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Verifica che il server sia up e ritorna numero snapshot disponibili e data ultimo snapshot."
+          }
+        },
+        {
+          "name": "Meta (snapshot + zone)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/meta",
+              "host": ["{{base_url}}"],
+              "path": ["api", "meta"]
+            },
+            "description": "Lista di tutti gli snapshot disponibili (YYYY-MM-DD) e microzone della provincia."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Listings",
+      "item": [
+        {
+          "name": "GeoJSON tutti gli annunci",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/listings",
+              "host": ["{{base_url}}"],
+              "path": ["api", "listings"],
+              "query": [
+                {
+                  "key": "min_score",
+                  "value": "0",
+                  "description": "Score minimo 0-100 (default: 0)",
+                  "disabled": true
+                },
+                {
+                  "key": "min_price",
+                  "value": "100000",
+                  "description": "Prezzo minimo €",
+                  "disabled": true
+                },
+                {
+                  "key": "max_price",
+                  "value": "200000",
+                  "description": "Prezzo massimo €",
+                  "disabled": true
+                },
+                {
+                  "key": "min_surface",
+                  "value": "60",
+                  "description": "Superficie minima m²",
+                  "disabled": true
+                },
+                {
+                  "key": "zone",
+                  "value": "Crocetta",
+                  "description": "Filtra per microzona (nome esatto da /api/meta)",
+                  "disabled": true
+                },
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot specifico YYYY-MM-DD (default: ultimo disponibile)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "GeoJSON FeatureCollection. Ogni Feature ha coordinates [lng, lat] e properties con tutti i campi (prezzo, score, zona, ecc.). Usare per mappa Mapbox/Leaflet."
+          }
+        },
+        {
+          "name": "GeoJSON filtrato (score ≥ 60, 120-200k)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/listings?min_score=60&min_price=120000&max_price=200000",
+              "host": ["{{base_url}}"],
+              "path": ["api", "listings"],
+              "query": [
+                { "key": "min_score", "value": "60" },
+                { "key": "min_price", "value": "120000" },
+                { "key": "max_price", "value": "200000" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Top 10 annunci",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/top",
+              "host": ["{{base_url}}"],
+              "path": ["api", "top"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "N risultati (1-100, default: 10)"
+                },
+                {
+                  "key": "min_score",
+                  "value": "0",
+                  "description": "Score minimo",
+                  "disabled": true
+                },
+                {
+                  "key": "min_price",
+                  "value": "0",
+                  "description": "Prezzo minimo €",
+                  "disabled": true
+                },
+                {
+                  "key": "max_price",
+                  "value": "10000000",
+                  "description": "Prezzo massimo €",
+                  "disabled": true
+                },
+                {
+                  "key": "zone",
+                  "value": "Crocetta",
+                  "description": "Filtra per microzona",
+                  "disabled": true
+                },
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Top N annunci per score_total decrescente con tutti i dati rilevanti."
+          }
+        },
+        {
+          "name": "Top 20 per zona specifica",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/top?limit=20&zone=Crocetta&min_price=120000&max_price=200000",
+              "host": ["{{base_url}}"],
+              "path": ["api", "top"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                { "key": "zone", "value": "Crocetta" },
+                { "key": "min_price", "value": "120000" },
+                { "key": "max_price", "value": "200000" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Storico prezzi annuncio",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/listings/12345/history",
+              "host": ["{{base_url}}"],
+              "path": ["api", "listings", "12345", "history"]
+            },
+            "description": "Timeline prezzi per un listing_id specifico attraverso tutti gli snapshot. 404 se non trovato."
+          }
+        },
+        {
+          "name": "Score breakdown annuncio",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/listings/12345/scores",
+              "host": ["{{base_url}}"],
+              "path": ["api", "listings", "12345", "scores"]
+            },
+            "description": "Dettaglio dei 40 parametri di score (p01_delta_eur_m2_zona, p05_stato_immobile, ecc.) con peso e valore 0-10. 404 se non trovato."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Scatter €/m² vs superficie",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/scatter",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "scatter"],
+              "query": [
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot YYYY-MM-DD (default: ultimo)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lista oggetti {x: superficie_m2, y: eur_m2, zona, score_total, title} per scatter plot."
+          }
+        },
+        {
+          "name": "Days-on-market per zona",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/dom",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "dom"]
+            },
+            "description": "Mediana giorni sul mercato per microzona. Campi: zona, dom_mediana, dom_p25, dom_p75, n_annunci."
+          }
+        },
+        {
+          "name": "Trend prezzo mediano nel tempo",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/price-trend",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "price-trend"]
+            },
+            "description": "Serie storica {data, n_annunci, prezzo_mediano, eur_m2_mediano, score_mediano} per snapshot. Utile per grafico lineare."
+          }
+        },
+        {
+          "name": "Heatmap riduzioni prezzo",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/price-reductions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "price-reductions"]
+            },
+            "description": "Riduzioni prezzo per zona×settimana: {zona, settimana, n_riduzioni, riduzione_media_pct}."
+          }
+        },
+        {
+          "name": "Distribuzione classi energetiche",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/energy-class",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "energy-class"],
+              "query": [
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot YYYY-MM-DD (default: ultimo)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Distribuzione annunci per classe energetica (A4→G + N.D.): {classe, n, eur_m2_medio}."
+          }
+        },
+        {
+          "name": "€/m² per piano",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/floor-price",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "floor-price"],
+              "query": [
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot YYYY-MM-DD (default: ultimo)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "€/m² mediano per piano dell'immobile: {piano, n, eur_m2_mediano, eur_m2_p25, eur_m2_p75}."
+          }
+        },
+        {
+          "name": "Curva sopravvivenza annunci",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/survival",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "survival"]
+            },
+            "description": "Kaplan-Meier: % annunci ancora attivi per giorno dal primo avvistamento. Campi: {giorno, pct_attivi, n_eventi}."
+          }
+        },
+        {
+          "name": "Ranking zone per score",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/analytics/zone-ranking",
+              "host": ["{{base_url}}"],
+              "path": ["api", "analytics", "zone-ranking"],
+              "query": [
+                {
+                  "key": "snap_date",
+                  "value": "2026-04-16",
+                  "description": "Snapshot YYYY-MM-DD (default: ultimo)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Microzone ordinate per score mediano: {zona, n_annunci, score_mediano, eur_m2_mediano, prezzo_min, prezzo_max}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "External Data",
+      "item": [
+        {
+          "name": "Cantieri (area + filtri)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/cantieri?lat={{lat_torino}}&lng={{lng_torino}}&radius_km=3",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cantieri"],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "{{lat_torino}}",
+                  "description": "Latitudine centro (obbligatorio per filtro geografico)"
+                },
+                {
+                  "key": "lng",
+                  "value": "{{lng_torino}}",
+                  "description": "Longitudine centro (obbligatorio per filtro geografico)"
+                },
+                {
+                  "key": "radius_km",
+                  "value": "3",
+                  "description": "Raggio km (0.1-100, default: 5.0)"
+                },
+                {
+                  "key": "settore",
+                  "value": "TRASPORTO",
+                  "description": "Filtro parziale settore. Valori: SOCIALI | TRASPORTO | AMBIENTALI | ENERG | OPERE | TELECOM | ISTRUZIONE | RICERCA",
+                  "disabled": true
+                },
+                {
+                  "key": "stato",
+                  "value": "ATTIVO",
+                  "description": "Filtro parziale stato CUP. Valori: ATTIVO | CHIUSO",
+                  "disabled": true
+                },
+                {
+                  "key": "min_amount",
+                  "value": "500000",
+                  "description": "Importo minimo € (default: nessun filtro)",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "200",
+                  "description": "Max risultati (1-5000, default: 200)"
+                }
+              ]
+            },
+            "description": "Cantieri BDAP MOP geocodificati per la provincia.\n\nSenza lat+lng restituisce tutto il dataset (50k+) → usare sempre lat+lng.\n\nSettori disponibili:\n- INFRASTRUTTURE SOCIALI (22.663 record) → settore=SOCIALI\n- INFRASTRUTTURE DI TRASPORTO (17.985) → settore=TRASPORTO\n- INFRASTRUTTURE AMBIENTALI E RISORSE IDRICHE (7.524) → settore=AMBIENTALI\n- INFRASTRUTTURE DEL SETTORE ENERGETICO (1.118) → settore=ENERG\n- OPERE, IMPIANTI ED ATTREZZATURE (904) → settore=OPERE\n- INFRASTRUTTURE PER TELECOMUNICAZIONI (335) → settore=TELECOM\n- ISTRUZIONE, FORMAZIONE (141) → settore=ISTRUZIONE\n- RICERCA SVILUPPO TECNOLOGICO (17) → settore=RICERCA\n\nStati: ATTIVO | CHIUSO"
+          }
+        },
+        {
+          "name": "Cantieri attivi infrastrutture entro 5km",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/cantieri?lat={{lat_torino}}&lng={{lng_torino}}&radius_km=5&stato=ATTIVO&settore=TRASPORTO",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cantieri"],
+              "query": [
+                { "key": "lat", "value": "{{lat_torino}}" },
+                { "key": "lng", "value": "{{lng_torino}}" },
+                { "key": "radius_km", "value": "5" },
+                { "key": "stato", "value": "ATTIVO" },
+                { "key": "settore", "value": "TRASPORTO" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cantieri grandi opere (>1M€)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/cantieri?lat={{lat_torino}}&lng={{lng_torino}}&radius_km=10&min_amount=1000000&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cantieri"],
+              "query": [
+                { "key": "lat", "value": "{{lat_torino}}" },
+                { "key": "lng", "value": "{{lng_torino}}" },
+                { "key": "radius_km", "value": "10" },
+                { "key": "min_amount", "value": "1000000" },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criminalità provinciale",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/crime",
+              "host": ["{{base_url}}"],
+              "path": ["api", "crime"]
+            },
+            "description": "Statistiche criminalità ISTAT a granularità provinciale.\nCampi: province, city, delitti_per_100k, anno, rank_description, disponibile."
+          }
+        }
+      ]
+    }
+  ]
+}
